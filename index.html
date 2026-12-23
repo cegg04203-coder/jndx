@@ -1768,7 +1768,7 @@
     <div class="moto-hud-actions">
       <div class="moto-badges">
         <span class="moto-badge ok" id="moto-helmet-badge">已佩戴安全头盔</span>
-        <span class="moto-badge" id="moto-zone-badge">校园道路 · 限速 25 km/h</span>
+        <span class="moto-badge" id="moto-zone-badge">双人座 · 速度不受限制</span>
       </div>
       <div class="moto-btns">
         <button class="btn" id="btn-moto-light" type="button" title="车灯开关 (L)">车灯</button>
@@ -2382,13 +2382,13 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
     unlockDurationSec: options.unlockDurationSec ?? 0.5,
     autoMountOnUnlock: options.autoMountOnUnlock ?? true,
     strictParkingZones: options.strictParkingZones ?? false,
-    maxSpeed: options.maxSpeed ?? 6.95, // 25.0 km/h 物理速度上限
-    campusSpeedLimitKmh: options.campusSpeedLimitKmh ?? 20.0,
-    noRideMaxSpeed: options.noRideMaxSpeed ?? 1.8, // 禁行区自动限速 ~6.5 km/h
-    reverseSpeed: options.reverseSpeed ?? 2.2,
-    acceleration: options.acceleration ?? 5.6,
-    brakeDecel: options.brakeDecel ?? 11.8,
-    coastDecel: options.coastDecel ?? 3.4,
+    maxSpeed: options.maxSpeed ?? Infinity, // 速度不受限制
+    campusSpeedLimitKmh: options.campusSpeedLimitKmh ?? Infinity,
+    noRideMaxSpeed: options.noRideMaxSpeed ?? Infinity, // 禁行区也不限速
+    reverseSpeed: options.reverseSpeed ?? 12.0,
+    acceleration: options.acceleration ?? 16.0,
+    brakeDecel: options.brakeDecel ?? 28.0,
+    coastDecel: options.coastDecel ?? 0.8,
     maxSteerAngle: options.maxSteerAngle ?? 0.48,
     turnRate: options.turnRate ?? 2.1,
     collisionRadius: options.collisionRadius ?? 0.56,
@@ -3497,7 +3497,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
     activeVehicle = target;
     camInitialized = false;
 
-    emitToast(`已佩戴安全头盔并骑上 ${target.code}（电量 ${Math.round(target.battery)}% · 校园限速 ${config.campusSpeedLimitKmh}km/h）`, 'success');
+    emitToast(`已佩戴安全头盔并骑上 ${target.code}（电量 ${Math.round(target.battery)}% · 双人座 · 速度不受限制）`, 'success');
 
     if (config.callbacks.onRideStart) {
       config.callbacks.onRideStart(target, { pose: getRiderPose(target), helmetWorn: target.helmetWorn });
@@ -3767,7 +3767,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
         inParkingZone,
         parkingSpotName: spot ? spot.name : null,
         helmetWorn: v.helmetWorn,
-        helmetTip: v.helmetWorn ? '安全头盔已佩戴，请遵守校园限速' : '请佩戴车筐内安全头盔',
+        helmetTip: v.helmetWorn ? '安全头盔已佩戴 · 双人座 · 速度不受限制' : '请佩戴车筐内安全头盔',
         safetyScore: computeSafetyScore(v, inParkingZone),
         nearbyPrompt: null,
         unlockProgress: 1,
@@ -3959,7 +3959,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
           v.noRideZoneName = noRide.name;
           if (elapsedTime - lastNoRideWarnTime > 3.0) {
             lastNoRideWarnTime = elapsedTime;
-            emitToast(`已进入禁行区「${noRide.name}」，已自动限速，请尽快驶离`, 'warning');
+            emitToast(`已进入禁行区「${noRide.name}」`, 'warning');
             if (config.callbacks.onNoRideZone) {
               config.callbacks.onNoRideZone(v, { name: noRide.name, position: v.position.clone() });
             }
@@ -3997,7 +3997,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
           v.speed = Math.max(effectiveMaxSpeed, v.speed - config.brakeDecel * 0.65 * clampedDt);
         }
 
-        const speedNorm = THREE.MathUtils.clamp(Math.abs(v.speed) / config.maxSpeed, 0, 1);
+        const speedNorm = THREE.MathUtils.clamp(Math.abs(v.speed) / 27.78, 0, 1);
         const targetSteer = steerInput * config.maxSteerAngle * (1.0 - speedNorm * 0.34);
         v.steerAngle = THREE.MathUtils.lerp(v.steerAngle, targetSteer, Math.min(1, clampedDt * 10));
         rig.steerYawGroup.rotation.y = v.steerAngle;
@@ -4117,7 +4117,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
     // 复用向量计算建议相机（零临时分配）
     if (activeVehicle) {
       const v = activeVehicle;
-      const speedNorm = THREE.MathUtils.clamp(Math.abs(v.speed) / config.maxSpeed, 0, 1);
+      const speedNorm = THREE.MathUtils.clamp(Math.abs(v.speed) / 27.78, 0, 1);
       _tmpVecB.set(0, 1.88 + speedNorm * 0.16, -(3.35 + speedNorm * 0.65))
         .applyAxisAngle(_upAxis, v.rotationY)
         .add(v.position);
@@ -10595,7 +10595,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
             Explore.showToast(msg);
           },
           onNoRideZone: (_v, info) => {
-            Explore.showToast(`已进入禁行区（${info.name}），系统已自动限速`);
+            Explore.showToast(`已进入禁行区（${info.name}）`);
           },
           onHorn: () => {
             this._playTone(540, 0.09, 'triangle', 0.09);
@@ -10830,11 +10830,6 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
           this._pendingHorn = false;
           this._pendingLight = false;
           this.lastMotoFrame = frame;
-          if (this.wetRoad && Core.ridingMode) {
-            const av = this.motoSystem.getActiveVehicle();
-            if (av && Math.abs(av.speed) > 4.6) {
-              av.speed = THREE.MathUtils.lerp(av.speed, Math.sign(av.speed) * 4.6, Math.min(1, step * 2.5));
-            }
           }
 
           // 1. 靠近提示条
@@ -10902,7 +10897,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
             const zoneBadge = document.getElementById('moto-zone-badge');
             if (zoneBadge) {
               if (h.inNoRideZone) {
-                zoneBadge.textContent = `禁行区限速：${h.noRideZoneName}`;
+                zoneBadge.textContent = `禁行区：${h.noRideZoneName} · 不限速`;
                 zoneBadge.className = 'moto-badge warn';
               } else if (h.inParkingZone) {
                 zoneBadge.textContent = `规范停车区：${h.parkingSpotName}（可免费还车）`;
@@ -10911,7 +10906,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
                 zoneBadge.textContent = `雨天湿滑路面 · 抓地力下降，建议 ≤ 15 km/h`;
                 zoneBadge.className = 'moto-badge warn';
               } else {
-                zoneBadge.textContent = `校园道路 · 限速 ${h.speedLimitKmh} km/h`;
+                zoneBadge.textContent = `双人座 · 速度不受限制`;
                 zoneBadge.className = 'moto-badge';
               }
             }
@@ -14515,7 +14510,8 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
         nickname: '华文访客',
         avatarColor: '#4fa3f7',
         connected: false,
-        mode: 'static-offline'
+        mode: 'static-offline',
+        passengerVehicleId: null
       },
       _lastBroadcast: 0,
       _lastStateSig: '',
@@ -14577,8 +14573,10 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
             speedKmh: Number((hud.speedKmh || 0).toFixed(1)),
             batteryPct: Number((hud.batteryPct || 100).toFixed(0)),
             headlight: Boolean(hud.headlightOn),
-            braking: Boolean(hud.braking)
-          } : { id: 'HW-001', speedKmh: 0, batteryPct: 100, headlight: false, braking: false };
+            braking: Boolean(hud.braking),
+            role: 'driver',
+            seats: 2
+          } : { id: 'HW-001', speedKmh: 0, batteryPct: 100, headlight: false, braking: false, role: 'driver', seats: 2 };
         } else if (Core.mode === 'fp') {
           pos = {
             x: Number(Core.fpState.pos.x.toFixed(3)),
@@ -14597,6 +14595,12 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
           pos = { x: Number(t.x.toFixed(3)), y: Number(Campus.getHeightAt(t.x, t.z).toFixed(3)), z: Number(t.z.toFixed(3)) };
           yaw = Number(Math.atan2(Core.camera.position.x - t.x, Core.camera.position.z - t.z).toFixed(4));
           action = this._localAction || 'idle';
+        }
+
+        if (this.session.passengerVehicleId) {
+          isRiding = true;
+          action = 'ride';
+          vehicle = { id: this.session.passengerVehicleId, role: 'passenger', seats: 2 };
         }
 
         return {
@@ -14626,6 +14630,9 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
         }
         if (typeof state.action === 'string') {
           this._localAction = state.action;
+        }
+        if ('passengerVehicleId' in state) {
+          this.session.passengerVehicleId = state.passengerVehicleId ? String(state.passengerVehicleId).slice(0, 32) : null;
         }
         if (state.position && typeof state.position.x === 'number' && typeof state.position.z === 'number') {
           const gx = state.position.x;
@@ -14702,7 +14709,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
         wF.rotation.z = Math.PI / 2; wF.position.set(0, 0.24, 0.52);
         const wB = wF.clone(); wB.position.set(0, 0.24, -0.52);
         bikeGrp.add(chassis, stem, wF, wB);
-        bikeGrp.visible = Boolean(state.isRiding);
+        bikeGrp.visible = Boolean(state.isRiding && state.vehicle?.role !== 'passenger');
 
         const tag = this._makeNameSprite(state.nickname || key, colHex);
         tag.sprite.position.set(0, 2.25, 0);
@@ -14745,7 +14752,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
         if (typeof state.action === 'string') rec.action = state.action;
         if (typeof state.isRiding === 'boolean') {
           rec.isRiding = state.isRiding;
-          rec.bikeGrp.visible = state.isRiding;
+          rec.bikeGrp.visible = state.isRiding && state.vehicle?.role !== 'passenger';
         }
         rec.state = { ...rec.state, ...state, id: key };
         return rec.state;
@@ -14871,5 +14878,7 @@ function createSharedMotorcycleSystem(THREE, scene, options = {}) {
     window.JNUHuawen3D = App;
     App.boot();
   </script>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="./multiplayer.js"></script>
 </body>
 </html>
